@@ -1,76 +1,168 @@
-# GuardRail
+<h1 align="center">GuardRail</h1>
 
-A lightweight, local secret detection and pre-commit scanner for Python projects. GuardRail identifies sensitive information (API keys, database credentials, tokens, etc.) in your code before they're committed to version control.
+<p align="center">
+  Secret detection and risk analysis for DevSecOps teams, as a CLI, a pre-commit hook, and a web dashboard.
+</p>
 
-## Features
+<p align="center">
+  <img src="https://img.shields.io/badge/Python-3.8+-3776AB?logo=python&logoColor=white" alt="Python 3.8+">
+  <img src="https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white" alt="FastAPI">
+  <img src="https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=black" alt="React 18">
+  <img src="https://img.shields.io/badge/Docker-2496ED?logo=docker&logoColor=white" alt="Docker">
 
-- **Pattern-based Detection**: Detects common secret formats (AWS keys, GitHub tokens, Stripe keys, database URLs, etc.)
-- **Entropy Analysis**: Identifies high-entropy strings that may be encoded secrets
-- **Risk Scoring**: Assigns severity levels (low, medium, high, critical) to findings
-- **Pre-commit Hook**: Automatically blocks commits containing secrets above a configurable threshold
-- **Flexible Scanning**: Scan individual files or entire directories recursively
-- **JSON Reports**: Export findings in structured JSON format for integration with CI/CD pipelines
-- **Audit Logging**: Track scan history in audit logs for compliance
+</p>
 
-## Installation
+**GuardRail** finds API keys, database credentials and tokens before they reach your Git
+history. It matches known secret formats with regex rules, catches the rest by measuring
+Shannon entropy, scores each file, and blocks the commit when the risk is high enough.
 
-1. Clone the repository:
+```
+files  →  regex patterns + Shannon entropy  →  risk scoring  →  report / blocked commit
+```
+
+The CLI, the pre-commit hook and the dashboard all run the same engine against the same
+rules file, so a rule you add in the browser changes what your commits are checked against.
+
+## How it works
+
+| Stage | What happens |
+| --- | --- |
+| **Pattern detection** | 15 built-in rules cover AWS, GitHub, Slack, Stripe, Google and SendGrid tokens, JWTs, PEM private keys, database URLs and generic key assignments. |
+| **Entropy analysis** | Every token of 20–200 characters is scored with Shannon entropy, catching encoded secrets no regex knows about. Paths and URLs are filtered out. |
+| **Risk scoring** | Findings are deduplicated, summed to a capped score, and mapped to `low` / `medium` / `high` / `critical`. |
+| **Acting on it** | Non-zero exit above a severity threshold, so the same command gates a commit and a CI job. Findings export as JSON or append to an audit log. |
+
+Matched values are redacted to their first four characters everywhere — reports, the API
+and the database never hold a usable secret. Append `# guardrail:ignore` to a line to
+exempt it.
+
+## Quick start
+
+### Option 1: CLI
+
 ```bash
-git clone <repository-url>
+git clone https://github.com/<your-username>/GuardRail.git
 cd GuardRail
+pip install -e .
+guardrail scan path/to/file.py
 ```
 
-2. Install dependencies:
+### Option 2: Web dashboard, Docker
+
 ```bash
-pip install -r requirements.txt
+docker compose -f docker/docker-compose.yml up --build
 ```
 
-3. (Optional) Install the pre-commit hook:
+Open **http://localhost:8000**.
+
+### Option 3: Web dashboard, local dev
+
 ```bash
-python main.py install-hook
+# Terminal 1 — backend
+pip install -e ".[web,dev]"
+uvicorn web.backend.app:app --reload
+
+# Terminal 2 — frontend
+cd web/frontend
+npm install
+npm run dev
 ```
 
-## How to Use:
+Open **http://localhost:3000** — the Vite dev server proxies API calls to `:8000`.
 
-### Scan a File
+## CLI usage
+
 ```bash
-python main.py scan <file_path>
+guardrail scan config.py                              # one file
+guardrail scan-directory .                            # recursive
+guardrail scan-directory . --json-out report.json     # export findings
+guardrail install-hook                                # add the pre-commit hook here
 ```
 
-### Scan a Directory
+`python main.py scan config.py` does the same thing without installing the package.
+
+| Flag | Description |
+| --- | --- |
+| `--config, -c` | Path to a custom `rules.json` |
+| `--json-out, -j` | Export findings as JSON |
+| `--audit-log, -a` | Append results to an audit log |
+| `--block, -b` | Severity that triggers a non-zero exit (default: `high`) |
+| `--no-recursive` | Scan the directory's top level only |
+
+### Pre-commit hook
+
 ```bash
-python main.py scan-directory <directory_path>
+guardrail install-hook [repo_path]
 ```
 
-### Scan a Directory with JSON Report
-```bash
-python main.py scan-directory . --json-out report.json
-```
+Installs `.git/hooks/pre-commit` into the target repo, backing up any existing hook. From
+then on, every commit scans its staged files and is blocked if the overall severity reaches
+`high`. The hook works whether or not the committing environment has GuardRail installed.
 
-#### Options:
-- `--config, -c`: Path to custom `rules.json` configuration
-- `--json-out, -j`: Export findings as JSON file report
-- `--audit-log, -a`: Append scan results to audit log
-- `--block, -b`: Severity threshold to trigger non-zero exit (default: `high`)
-  - Levels: `low`, `medium`, `high`, `critical`
-- `--no-recursive`: Scan only the specified directory without recursing
+## Web dashboard
 
-### Install Pre-commit Hook
-```bash
-python main.py install-hook [repo_path]
-```
-The hook will automatically scan staged files before each commit and block if secrets are detected.
+| Page | Description |
+| --- | --- |
+| **Dashboard** | Scan statistics, severity breakdown, top triggered rules, trend graph |
+| **Scan** | Upload a file or scan a server-side path |
+| **History** | Every past scan with its severity and finding counts |
+| **Scan detail** | Full findings view with matched values, line content and severity |
+| **Rules** | View, add and delete detection patterns; inspect entropy settings |
 
-## Configuration
+The endpoints behind it are in the [API reference](docs/API.md).
 
-GuardRail uses a `rules.json` configuration file with pattern definitions and risk settings. Customize detection rules by modifying:
+## Project layout
 
 ```
-config/rules.json
+guardrail/
+├── scanner/     engine: file loading, patterns, entropy, risk scoring, reporting
+├── hooks/       Git pre-commit hook
+└── cli.py       Click commands: scan, scan-directory, install-hook
+web/
+├── backend/     FastAPI app, routers, SQLAlchemy models
+└── frontend/    React + Tailwind dashboard
+config/
+└── rules.json   detection patterns, entropy and risk thresholds
+docker/          Dockerfile and Compose file
+docs/            architecture, API, deployment and verification guides
+tests/           pytest suite for the engine
+main.py          CLI entry point that needs no install
 ```
+
+## Tech stack
+
+| Layer | Technology |
+| --- | --- |
+| Scanner engine | Python (regex, Shannon entropy, risk scoring) |
+| CLI | Click + Rich |
+| Backend API | FastAPI + SQLAlchemy + SQLite |
+| Frontend | React 18 + Tailwind CSS + Recharts |
+| Deployment | Docker, Docker Compose |
+
+## Config
+
+Detection rules, entropy settings and risk thresholds live in
+[`config/rules.json`](config/rules.json). Edit it directly, through the dashboard's Rules
+page, or point a single run at your own copy with `--config`. The schema is documented in
+the [architecture guide](docs/ARCHITECTURE.md#rulesjson).
 
 ## Requirements
 
 - Python 3.8+
-- click >= 8.1
-- rich >= 13.0
+- Node.js 18+ (only to build the frontend)
+- Docker (only for containerized deployment)
+
+## Tests
+
+```bash
+pip install -e ".[dev]"
+pytest
+```
+
+## Docs
+
+- [Architecture guide](docs/ARCHITECTURE.md): the scan pipeline, module by module, and the `rules.json` schema.
+- [API reference](docs/API.md): every endpoint, with request and response shapes.
+- [Deployment guide](docs/DEPLOYMENT.md): Docker Compose, Render, Railway, Fly.io, and what to lock down first.
+- [Verification guide](docs/TESTING.md): check each piece by hand, with the output to expect.
+

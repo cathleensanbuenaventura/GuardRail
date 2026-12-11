@@ -1,0 +1,18 @@
+# Run from the repo root:
+#   docker compose -f docker/docker-compose.yml up --build
+services:
+  guardrail:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    ports:
+      - "8000:8000"
+    volumes:
+      - db-data:/app/data
+      - ../config:/app/config
+    environment:
+      - DATABASE_URL=sqlite:///./data/guardrail.db
+    restart: unless-stopped
+
+volumes:
+  db-data:

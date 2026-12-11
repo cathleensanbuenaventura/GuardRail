@@ -1,0 +1,44 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "guardrail"
+version = "1.0.0"
+description = "Secret detection and risk analysis for DevSecOps teams — CLI, pre-commit hook, and web dashboard"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.8"
+keywords = ["security", "secrets", "devsecops", "pre-commit", "static-analysis"]
+
+dependencies = [
+    "click>=8.1",
+    "rich>=13.0",
+]
+
+[project.optional-dependencies]
+web = [
+    "fastapi>=0.104.0",
+    "uvicorn[standard]>=0.24.0",
+    "sqlalchemy>=2.0.0",
+    "python-multipart>=0.0.6",
+]
+dev = [
+    "pytest>=8.0",
+]
+
+[project.scripts]
+guardrail = "guardrail.cli:cli"
+
+[tool.hatch.build.targets.wheel]
+packages = ["guardrail", "web"]
+
+[tool.hatch.build]
+exclude = [
+    "web/frontend/node_modules",
+    "web/frontend/dist",
+    "tests",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

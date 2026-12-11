@@ -6,15 +6,15 @@ from pathlib import Path
 
 import pytest
 
-from scanner.entropy import (
+from guardrail.scanner.entropy import (
     EntropyConfig,
     _extract_tokens,
     _looks_like_path_or_url,
     scan_entropy,
     shannon_entropy,
 )
-from scanner.file_loader import FileContent
-from scanner.pattern_engine import SUPPRESS_MARKER
+from guardrail.scanner.file_loader import FileContent
+from guardrail.scanner.pattern_engine import SUPPRESS_MARKER
 
 
 def _make_file(lines: list[str], path: str = "test.py") -> FileContent:

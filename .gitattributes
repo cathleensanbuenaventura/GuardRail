@@ -1,0 +1,6 @@
+# Normalize line endings in the repository whatever the contributor's platform.
+* text=auto
+
+# Consumed by a Linux container build, so it must stay LF even when checked out
+# on Windows with core.autocrlf=true.
+Dockerfile text eol=lf

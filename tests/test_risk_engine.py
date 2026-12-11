@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from scanner.pattern_engine import Finding
-from scanner.risk_engine import (
+from guardrail.scanner.pattern_engine import Finding
+from guardrail.scanner.risk_engine import (
     RiskConfig,
     ScanResult,
     _additive_capped_score,

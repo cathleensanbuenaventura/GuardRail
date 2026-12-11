@@ -1,0 +1,8 @@
+services:
+  - type: web
+    name: guardrail
+    runtime: docker
+    plan: free
+    dockerfilePath: ./docker/Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health

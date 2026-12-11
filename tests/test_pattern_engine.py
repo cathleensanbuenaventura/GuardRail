@@ -7,8 +7,8 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from scanner.file_loader import FileContent
-from scanner.pattern_engine import (
+from guardrail.scanner.file_loader import FileContent
+from guardrail.scanner.pattern_engine import (
     Finding,
     PatternRule,
     SUPPRESS_MARKER,
