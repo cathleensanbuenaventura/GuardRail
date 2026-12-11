@@ -4,10 +4,11 @@ Written for someone who wants to confirm GuardRail works on their own machine, n
 just that the test suite is green. Every step says what you should see.
 
 > **Create test fixtures outside the repo.** A file containing `AKIAIOSFODNN7EXAMPLE`
-> is a real detection — if you put one inside this repo and install the pre-commit
-> hook here, GuardRail will correctly block your own commits. The commands below use a
-> temp directory for that reason. (If you do need a fixture in-repo, append
-> `# guardrail:ignore` to the line.)
+> is a real detection — put one inside this repo with the pre-commit hook installed
+> and GuardRail will correctly block your own commits. The commands below use a temp
+> directory for that reason. If you do need a fixture in-repo, append
+> `# guardrail:ignore` to the line or add the path to [`.secretignore`](../.secretignore),
+> which already covers this project's existing fixtures and this guide.
 
 ## 0. Setup
 
@@ -224,6 +225,32 @@ code 2**.
 If `config/rules.json` itself is broken, the pre-commit hook **fails closed** — it
 prints the same message and blocks the commit, rather than letting one through
 unscanned.
+
+## 7. The repo passes its own scan
+
+```bash
+guardrail scan-directory .
+echo "exit code: $?"
+```
+
+**Expect:** `Flagged files : 0`, `Overall risk : [+] CLEAN`, **exit code 0** — so you can
+safely run `guardrail install-hook` on GuardRail itself.
+
+That is [`.secretignore`](../.secretignore) at work. Three files here hold deliberately
+fake credentials that are nonetheless genuine pattern matches: this guide and two test
+fixtures. Confirm the exclusion is doing it, rather than the rules having gone quiet:
+
+```bash
+guardrail scan docs/TESTING.md        # explicit request: still CRITICAL
+mv .secretignore /tmp/si && guardrail scan-directory . | tail -4
+mv /tmp/si .secretignore              # put it back
+```
+
+**Expect:** `CRITICAL` both times — an explicitly named file is scanned even when
+excluded, and without the ignore file the directory scan flags all three again.
+
+The exclusion also applies to the pre-commit hook, which is the point: Git chooses what
+the hook sees, so without it every commit touching those files would be blocked.
 
 ## Cleanup
 

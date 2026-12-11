@@ -34,7 +34,7 @@ rules file, so a rule you add in the browser changes what your commits are check
 
 Matched values are redacted to their first four characters everywhere — reports, the API
 and the database never hold a usable secret. Append `# guardrail:ignore` to a line to
-exempt it.
+exempt it, or list a path in `.secretignore` to exclude a whole file.
 
 ## Quick start
 
@@ -145,6 +145,10 @@ Detection rules, entropy settings and risk thresholds live in
 [`config/rules.json`](config/rules.json). Edit it directly, through the dashboard's Rules
 page, or point a single run at your own copy with `--config`. The schema is documented in
 the [architecture guide](docs/ARCHITECTURE.md#rulesjson).
+
+Paths to leave unscanned go in [`.secretignore`](.secretignore) at the scan root, one glob
+per line. Directory scans and the pre-commit hook skip them; a file you name explicitly is
+still scanned.
 
 ## Requirements
 

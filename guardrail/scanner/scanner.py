@@ -11,7 +11,7 @@ from pathlib import Path
 
 from guardrail.scanner.config_loader import AppConfig
 from guardrail.scanner.entropy import scan_entropy
-from guardrail.scanner.file_loader import load_directory, load_file
+from guardrail.scanner.file_loader import SecretIgnore, load_directory, load_file
 from guardrail.scanner.pattern_engine import scan_file
 from guardrail.scanner.risk_engine import ScanResult, compute_risk
 
@@ -32,8 +32,26 @@ def scan_single_file(path: Path, config: AppConfig) -> ScanResult:
 
 
 def scan_files(paths: list[Path], config: AppConfig) -> list[ScanResult]:
-    """Scan a list of file paths and return results for each."""
-    return [scan_single_file(p, config) for p in paths]
+    """
+    Scan a list of file paths, skipping any the ignore file excludes.
+
+    The pre-commit hook takes its file list from Git rather than from the user,
+    so the ignore file has to apply here too — otherwise a repository could not
+    stop its own test fixtures from blocking commits. Paths and the ignore file
+    are both resolved against the working directory, which is the repository
+    root whenever Git runs a hook.
+
+    Scanning a file the user named explicitly (`scan_single_file`) deliberately
+    does not consult the ignore file: an explicit request wins.
+    """
+    base = Path.cwd()
+    ignore = SecretIgnore.from_config(base, config.loader)
+
+    return [
+        scan_single_file(path, config)
+        for path in paths
+        if not ignore.is_ignored(path if path.is_absolute() else base / path)
+    ]
 
 
 def scan_directory(root: Path, config: AppConfig, recursive: bool = True) -> list[ScanResult]:

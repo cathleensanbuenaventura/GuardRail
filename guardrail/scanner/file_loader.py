@@ -42,14 +42,26 @@ class LoaderConfig:
 
 
 class SecretIgnore:
-    """Parses and evaluates .secretignore patterns."""
+    """
+    Parses and evaluates the ignore file's path patterns.
 
-    def __init__(self, root: Path) -> None:
+    Patterns are fnmatch globs matched against a path relative to the scan root,
+    so `*` crosses directory separators: `tests/*` covers nested files too. A
+    pattern ending in `/` excludes a whole directory. Blank lines and lines
+    starting with `#` are comments.
+    """
+
+    def __init__(self, root: Path, ignore_file: str = ".secretignore") -> None:
         self._patterns: list[str] = []
         self._root = root
-        ignore_path = root / ".secretignore"
+        ignore_path = root / ignore_file
         if ignore_path.is_file():
             self._load(ignore_path)
+
+    @classmethod
+    def from_config(cls, root: Path, config: LoaderConfig) -> "SecretIgnore":
+        """Build from a LoaderConfig, honouring its configured ignore filename."""
+        return cls(root, config.ignore_file)
 
     def _load(self, path: Path) -> None:
         with open(path, encoding="utf-8") as f:
@@ -128,9 +140,9 @@ def load_directory(
     """
     Yield FileContent objects for all scannable files under root.
 
-    Respects .secretignore patterns found at the root level.
+    Respects the ignore file found at the root level.
     """
-    ignore = SecretIgnore(root)
+    ignore = SecretIgnore.from_config(root, config)
     walk = os.walk(root) if recursive else [(str(root), [], os.listdir(root))]
 
     for dirpath, dirnames, filenames in walk:
@@ -159,4 +171,5 @@ def build_loader_config(rules_config: dict) -> LoaderConfig:
         max_file_size=scan_cfg.get("max_file_size_bytes", 5_242_880),
         skip_extensions=set(scan_cfg.get("skip_extensions", [])),
         binary_detection=scan_cfg.get("binary_detection", True),
+        ignore_file=scan_cfg.get("ignore_file", ".secretignore"),
     )

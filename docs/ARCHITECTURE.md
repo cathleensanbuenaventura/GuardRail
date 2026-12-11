@@ -47,6 +47,7 @@ rather than the working directory, so a scan behaves the same from anywhere on d
 
 `file_loader` filters before it reads, which is what keeps directory scans quick:
 
+- paths matching the ignore file are skipped (see [Excluding paths](#excluding-paths))
 - extensions in `scan.skip_extensions` are skipped outright (images, archives, binaries, bytecode)
 - files over `scan.max_file_size_bytes` (default 5 MB) are skipped
 - when `scan.binary_detection` is on, a null-byte probe rejects binary content
@@ -90,6 +91,35 @@ several medium findings in one file escalate the way a reviewer would expect.
 
 Appending `# guardrail:ignore` to a line excludes it from both the pattern pass and the
 entropy pass. The marker is matched as a substring, so any comment syntax works.
+
+### Excluding paths
+
+A whole file or directory is excluded by listing it in `.secretignore` at the scan root —
+one `fnmatch` glob per line, `#` for comments. Rename the file with `scan.ignore_file` in
+`rules.json`.
+
+```
+tests/fixtures/*
+docs/EXAMPLES.md
+```
+
+`*` is not stopped by a directory separator, so `tests/*` covers nested files; a pattern
+ending in `/` excludes a directory outright; a bare name like `secrets.json` matches that
+filename anywhere in the tree.
+
+Two deliberate asymmetries:
+
+- **The pre-commit hook honours it.** `scan_files` consults the ignore file because Git,
+  not the user, chooses which files the hook sees. Without this, a repository could not
+  stop its own test fixtures from blocking every commit.
+- **An explicitly named file is still scanned.** `guardrail scan docs/EXAMPLES.md` reports
+  findings even for an excluded path, the same way `git add -f` overrides `.gitignore`.
+  Directory scans and the hook filter; a direct request does not.
+
+This repository ships a [`.secretignore`](../.secretignore) covering its own fixtures and
+verification guide, which contain deliberately fake credentials that are nonetheless real
+pattern matches. Excluding a path means secrets there go unreported, so the list is kept
+to named files rather than whole directories.
 
 ## Front ends
 
@@ -159,6 +189,7 @@ severity and counts) and `findings` (one row per finding, with a `scan_id` forei
   "scan": {
     "max_file_size_bytes": 5242880,
     "binary_detection": true,
+    "ignore_file": ".secretignore",     // path-exclusion list, at the scan root
     "skip_extensions": [".png", ".zip", ".pyc", "…"]
   }
 }
